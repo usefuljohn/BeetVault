@@ -595,6 +595,16 @@ export default class BitShares extends BlockchainAPI {
                 () => console.log("Initial WSS Connection closed")
             )
                 .init_promise;
+
+            // A node on another chain, or a compromised one, must not be used:
+            // what it reports would be shown to the user and, before this
+            // check, its chain ID was what signatures were made against.
+            const nodeChainId = Apis.instance().chain_id;
+            if (nodeChainId !== this._config.chainId) {
+                await Apis.destroy();
+                throw `Node ${nodeToConnect} reports chain ID ${nodeChainId}, expected ${this._config.chainId}`;
+            }
+
             console.log({ msg: "established connection", res });
             return this._connectionEstablished(nodeToConnect);
         } catch (error) {
@@ -1204,7 +1214,8 @@ export default class BitShares extends BlockchainAPI {
                         .toPublicKeyString(this._getCoreSymbol())
                 );
                 await tr.finalize();
-                tr.sign();
+                // Sign against the chain ID from config.js, never the one the node reports
+                tr.sign(this._config.chainId);
                 return tr;
             } catch (error) {
                 console.log({ error, location: "sign" });

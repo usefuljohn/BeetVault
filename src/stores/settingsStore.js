@@ -9,6 +9,37 @@ function getCoreSymbol(chain) {
     return blockchain ? blockchain.coreSymbol : chain;
 }
 
+/**
+ * Replaces the stored node lists with the ones from config.js.
+ *
+ * Settings saved by earlier versions hold their own copy of each node list,
+ * which kept nodes that config.js has since removed, and the selected node
+ * is an index into that copy. Each selection is moved to the same URL in the
+ * current list, or to the first node if that URL was removed.
+ *
+ * @param {object} settings - Merged settings, changed in place.
+ * @returns {void}
+ */
+function migrateNodes(settings) {
+    const current = initialState.settings.chainNodes;
+    const stored = settings.chainNodes || {};
+    const selected = settings.selected_node && typeof settings.selected_node === 'object'
+        ? settings.selected_node
+        : {};
+    const nodeUrl = (node) => (node && node.url) || node;
+
+    const migrated = {};
+    for (const symbol of Object.keys(selected)) {
+        const list = current[symbol] || [];
+        const oldNode = stored[symbol] ? stored[symbol][selected[symbol]] : undefined;
+        const index = oldNode ? list.findIndex((node) => nodeUrl(node) === nodeUrl(oldNode)) : -1;
+        migrated[symbol] = index >= 0 ? index : 0;
+    }
+
+    settings.selected_node = migrated;
+    settings.chainNodes = current;
+}
+
 function decodeMessage(bytes) {
     const decoder = new TextDecoder('utf-8');
     return decoder.decode(new Uint8Array(bytes));
@@ -90,7 +121,9 @@ export const useSettingsStore = defineStore('settings', {
                 if (settings) {
                     const parsed = JSON.parse(settings.value);
                     const merged = { ...initialState.settings, ...parsed };
+                    migrateNodes(merged);
                     this.settings = merged;
+                    await BeetDB.settings.put({ id: 'settings', value: JSON.stringify(merged) });
                 } else {
                     await BeetDB.settings.put({ id: 'settings', value: JSON.stringify(initialState.settings) });
                     this.settings = JSON.parse(JSON.stringify(initialState.settings));

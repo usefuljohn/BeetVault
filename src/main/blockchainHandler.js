@@ -10,6 +10,7 @@ import { v4 as uuidv4 } from 'uuid';
 import { PrivateKey } from '../lib/blockchains/bitshares/library/index.js';
 import { storePendingKey } from './sessionManager.js';
 import getBlockchainAPIImport from '../lib/blockchains/blockchainFactory.js';
+import { blockchains } from '../config/config.js';
 import BTSWalletHandler from '../lib/blockchains/bitshares/BTSWalletHandler.js';
 import { getMainWindow } from './windows.js';
 import { BASE_EOSIO_OPERATIONS, ATOMIC_ASSETS_OPERATIONS, ATOMIC_MARKET_OPERATIONS } from '../lib/blockchains/Antelope.js';
@@ -35,6 +36,21 @@ function isKnownOperation(opName) {
  * @private
  */
 let _chainNodes = {};
+
+/**
+ * Whether a node URL is in the node list config.js gives for a chain.
+ * Nodes removed from that list (for example after a compromise) are
+ * refused even if stale settings still name them.
+ *
+ * @param {string} chain - Chain identifier, e.g. `BTS`.
+ * @param {string} node - Node URL.
+ * @returns {boolean}
+ */
+function isConfiguredNode(chain, node) {
+    const config = blockchains[chain];
+    return !!config && Array.isArray(config.nodeList)
+        && config.nodeList.some((entry) => ((entry && entry.url) || entry) === node);
+}
 
 /**
  * Updates the stored node URL for a given blockchain.
@@ -383,7 +399,11 @@ export async function handleBlockchainRequest(event, arg) {
     console.log({ methods, accountname, chain });
 
     if (node) {
-        _chainNodes[chain] = node;
+        if (isConfiguredNode(chain, node)) {
+            _chainNodes[chain] = node;
+        } else {
+            console.log(`Ignoring node that is not in the ${chain} node list: ${node}`);
+        }
     }
 
     let blockchain;
