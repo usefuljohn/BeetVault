@@ -1,8 +1,11 @@
 const path = require('path');
 const nodeExternals = require('webpack-node-externals');
 const FriendlyErrorsWebpackPlugin = require('@soda/friendly-errors-webpack-plugin');
+const envName = require('./envName.js');
 
 module.exports = function(env) {
+    const name = envName(env);
+    const isProd = name === "production";
     return {
         target: 'electron-main',
         entry: {
@@ -12,7 +15,7 @@ module.exports = function(env) {
             filename: "[name].js",
             path: path.resolve(__dirname, "../app"),
         },
-        mode: env === "production" ? "production" : "development",
+        mode: isProd ? "production" : "development",
         node: {
             __dirname: false,
             __filename: false
@@ -32,12 +35,12 @@ module.exports = function(env) {
             extensions: ['.js', '.json'],
             mainFields: ["main"],
             alias: {
-                env: path.resolve(__dirname, `../config/env_${env}.json`),
+                env: path.resolve(__dirname, `../config/env_${name}.json`),
                 '~': path.resolve(__dirname, '../src/')
             }
         },
 
-        devtool: "source-map",
+        devtool: isProd ? false : "source-map",
         
         module: {
             rules: [
@@ -58,7 +61,7 @@ module.exports = function(env) {
   
         plugins: [
             new FriendlyErrorsWebpackPlugin({
-                clearConsole: env === "development",
+                clearConsole: name === "development",
                 onErrors: function (severity, errors) {
                     console.log({severity, errors})
                 },

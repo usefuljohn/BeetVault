@@ -1,7 +1,10 @@
 const path = require('path');
 const FriendlyErrorsWebpackPlugin = require('@soda/friendly-errors-webpack-plugin');
+const envName = require('./envName.js');
 
 module.exports = function(env) {
+    const name = envName(env);
+    const isProd = name === "production";
     return {
         entry: {
             preload: "./src/preload.js",
@@ -15,7 +18,7 @@ module.exports = function(env) {
             path: path.resolve(__dirname, "../app"),
         },
         target: 'electron-preload',
-        mode: env === "production" ? "production" : "development",
+        mode: isProd ? "production" : "development",
         
         node: {
             __dirname: false,
@@ -28,16 +31,16 @@ module.exports = function(env) {
             extensions: ['.*', '.js'],
             mainFields: ["preload"],
             alias: {
-                env: path.resolve(__dirname, `../config/env_${env}.json`),
+                env: path.resolve(__dirname, `../config/env_${name}.json`),
                 '~': path.resolve(__dirname, '../src/')
             }
         },
 
-        devtool: env === "production" ? false : "source-map",
+        devtool: isProd ? false : "source-map",
     
         plugins: [
             new FriendlyErrorsWebpackPlugin({
-                clearConsole: env === "development",
+                clearConsole: name === "development",
                 onErrors: function (severity, errors) {
                     console.log({severity, errors})
                 },
