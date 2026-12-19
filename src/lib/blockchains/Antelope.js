@@ -8,7 +8,8 @@ import {
     SignedTransaction,
     Signature,
     PublicKey,
-    Bytes
+    Bytes,
+    Serializer
 } from '@wharfkit/antelope';
 import { SigningRequest } from '@wharfkit/signing-request';
 
@@ -524,9 +525,15 @@ export default class Antelope extends BlockchainAPI {
                 const signature = transaction.privateKey.signDigest(
                     transaction._esrSigningDigest
                 );
+                // SignedTransaction has no serializedTransaction field, so decode
+                // the resolved bytes back into the transaction they encode
+                const esrTransaction = Serializer.decode({
+                    data: transaction._esrSerializedTx,
+                    type: Transaction,
+                });
                 signedTransaction = SignedTransaction.from({
+                    ...esrTransaction,
                     signatures: [signature],
-                    serializedTransaction: transaction._esrSerializedTx,
                 });
             } else {
                 const header = info.getTransactionHeader(30);
