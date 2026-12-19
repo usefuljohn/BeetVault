@@ -9,6 +9,7 @@
   "homepage": "https://github.com/beetapp/beetvault",
   "repository": "github:beetapp/beetvault",
   "main": "app/background.js",
+  "desktopName": "beetvault.desktop",
   "browser": {
     "app": "app/app.js",
     "modal": "app/modal.js",
@@ -70,6 +71,7 @@
         "AppImage"
       ],
       "executableName": "beetvault",
+      "syncDesktopName": true,
       "icon": "resources/icons",
       "synopsis": "Key manager and signing app for BitShares, Antelope and Hive blockchains"
     },
