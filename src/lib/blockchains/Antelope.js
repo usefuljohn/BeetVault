@@ -505,9 +505,22 @@ export default class Antelope extends BlockchainAPI {
 
         try {
             const info = await this.client.v1.chain.get_info();
+
+            // Sign only for the chain ID in config.js. Signing for the one the
+            // node reports would let a hostile node obtain signatures that are
+            // valid on another Antelope chain, where the same keys often exist.
+            const chainId = this._config.chainId;
+            if (String(info.chain_id) !== chainId) {
+                throw new Error(`Node reports chain ID ${info.chain_id}, expected ${chainId}`);
+            }
+
             let signedTransaction;
 
             if (transaction._esrSerializedTx) {
+                // The ESR digest commits to the chain ID named in the request
+                if (String(transaction._esrChainId) !== chainId) {
+                    throw new Error(`Signing request is for chain ID ${transaction._esrChainId}, expected ${chainId}`);
+                }
                 const signature = transaction.privateKey.signDigest(
                     transaction._esrSigningDigest
                 );
@@ -541,7 +554,7 @@ export default class Antelope extends BlockchainAPI {
                 }, abis);
 
                 const signature = transaction.privateKey.signDigest(
-                    tx.signingDigest(info.chain_id)
+                    tx.signingDigest(chainId)
                 );
 
                 signedTransaction = SignedTransaction.from({

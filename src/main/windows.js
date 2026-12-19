@@ -716,10 +716,12 @@ export function onNotify(event, arg) {
 
 /**
  * Opens an external URL in the user's default browser, but only if
- * the URL's hostname is in the {@link SAFE_DOMAINS} allowlist.
+ * it is an https: URL whose hostname is in the {@link SAFE_DOMAINS} allowlist.
  *
  * This prevents the renderer from opening arbitrary external URLs
- * which could be a phishing or malware vector.
+ * which could be a phishing or malware vector. The scheme matters as well
+ * as the host: `shell.openExternal()` hands other schemes, such as file:
+ * (a network share on Windows) or another app's own scheme, to the OS.
  *
  * @param {Electron.IpcMainEvent} event - The IPC event from the renderer.
  * @param {string} arg - The URL to open.
@@ -729,6 +731,10 @@ export function handleOpenURL(event, arg) {
     if (!validateSender(event.senderFrame)) return;
     try {
         const parsedUrl = new URL(arg);
+        if (parsedUrl.protocol !== 'https:') {
+            console.error(`Rejected opening URL with unsafe scheme: ${parsedUrl.protocol}`);
+            return;
+        }
         const domain = parsedUrl.hostname;
         if (SAFE_DOMAINS.includes(domain)) {
             shell.openExternal(arg);

@@ -1,5 +1,6 @@
 import { SigningRequest } from '@wharfkit/signing-request';
 import { getContractKit } from './contractKit.js';
+import { blockchains } from '../../../config/config.js';
 
 /**
  * Decode an ESR-encoded string into a SigningRequest object.
@@ -10,6 +11,33 @@ import { getContractKit } from './contractKit.js';
  */
 export function decodeEsr(encoded) {
     return SigningRequest.from(encoded);
+}
+
+/**
+ * Whether an ESR signing request is for the chain ID config.js gives a chain.
+ *
+ * A single-chain request is signed for the chain ID it names, whichever chain
+ * is selected in the wallet, so a request naming another chain must be refused:
+ * its signature would be valid there. Multi-chain requests are refused too;
+ * resolving one needs a chosen chain ID, which this wallet does not supply.
+ *
+ * @param {SigningRequest} request - The decoded signing request
+ * @param {string} chainIdentifier - Chain identifier (e.g. 'VAULTA')
+ * @returns {boolean}
+ */
+export function isEsrForChain(request, chainIdentifier) {
+    const config = blockchains[chainIdentifier];
+    if (!config || !config.chainId) {
+        return false;
+    }
+    try {
+        if (request.isMultiChain()) {
+            return false;
+        }
+        return String(request.getChainId()).toLowerCase() === config.chainId.toLowerCase();
+    } catch {
+        return false;
+    }
 }
 
 /**
@@ -24,8 +52,13 @@ export function decodeEsr(encoded) {
  *   When provided (e.g. for null-user ESR with placeholders), used as the signer identity.
  *   When null, extracted from the first raw action's authorization.
  * @returns {Promise<{resolvedActions: object[], resolvedTransaction: object, chainId: string}>}
+ * @throws {Error} If the request is not for `chainIdentifier`'s configured chain ID
  */
 export async function resolveEsrRequest(request, chainIdentifier, nodeUrl, blockchain, signerAccount = null) {
+    if (!isEsrForChain(request, chainIdentifier)) {
+        throw new Error(`Signing request is not for the ${chainIdentifier} chain ID`);
+    }
+
     const kit = getContractKit(chainIdentifier, nodeUrl);
 
     const abiAccounts = request.getRequiredAbis();

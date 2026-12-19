@@ -15,7 +15,7 @@ import BTSWalletHandler from '../lib/blockchains/bitshares/BTSWalletHandler.js';
 import { getMainWindow } from './windows.js';
 import { BASE_EOSIO_OPERATIONS, ATOMIC_ASSETS_OPERATIONS, ATOMIC_MARKET_OPERATIONS } from '../lib/blockchains/Antelope.js';
 import { clearContractKitCache } from '../lib/blockchains/Antelope/contractKit.js';
-import { decodeEsr, resolveEsrRequest, isEsrEncoded } from '../lib/blockchains/Antelope/esrHelper.js';
+import { decodeEsr, resolveEsrRequest, isEsrEncoded, isEsrForChain } from '../lib/blockchains/Antelope/esrHelper.js';
 
 const ALL_KNOWN_OPERATIONS = [
     ...BASE_EOSIO_OPERATIONS,
@@ -215,6 +215,14 @@ export async function parseRequest(requestContent, chain, blockchain, blockchain
                 if (isEsr) {
                     try {
                         esrRequest = decodeEsr(txData);
+
+                        // The ESR names its own chain ID and is signed for it,
+                        // so it must match the selected chain's configured one
+                        if (!isEsrForChain(esrRequest, chain)) {
+                            console.log(`Signing request is not for the ${chain} chain ID`);
+                            onReject('wrongChain');
+                            return;
+                        }
 
                         const rawActions = esrRequest.getRawActions();
                         const firstAuth = rawActions[0]?.authorization?.[0];
