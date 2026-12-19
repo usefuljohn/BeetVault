@@ -13,6 +13,7 @@ import router from './router/index.js';
 import { pinia } from './stores/index.js';
 import { useSettingsStore } from './stores/settingsStore.js';
 import {i18n} from './lib/i18n.js';
+import { TooltipProvider } from '@/components/ui/ui/tooltip';
 
 window.onerror = function (msg, url, lineNo, columnNo, error) {
   console.log(error);
@@ -22,10 +23,13 @@ window.onerror = function (msg, url, lineNo, columnNo, error) {
 const emitter = mitt();
 const app = createApp({
   render() {
-    return h('div', { class: 'main' }, [
-      h(RouterView, { name: 'header' }),
-      h(RouterView),
-    ]);
+    // reka-ui tooltips throw unless a TooltipProvider is above them
+    return h(TooltipProvider, null, {
+      default: () => h('div', { class: 'main' }, [
+        h(RouterView, { name: 'header' }),
+        h(RouterView),
+      ]),
+    });
   },
 });
 app.provide('emitter', emitter);
