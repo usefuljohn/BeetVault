@@ -37,7 +37,13 @@ import {
 import { registerIPCHandlers } from './main/ipcHandlers.js';
 import { initPowerMonitor, cleanupPowerMonitor } from './main/appSetup.js';
 import { releaseLegacyProtocolClients } from './main/legacyProtocols.js';
-import { registerDeeplinkProtocol, handleSecondInstance, handleOpenUrl } from './main/deeplink.js';
+import {
+    registerDeeplinkProtocol,
+    handleSecondInstance,
+    handleOpenUrl,
+    setStartupDeeplink,
+    mainWindowLoaded,
+} from './main/deeplink.js';
 import { getSignature } from './lib/SecureRemote.js';
 import { Apis } from './lib/blockchains/bitshares/library/index.js';
 import { disconnect } from './lib/blockchains/blockchainFactory.js';
@@ -138,7 +144,13 @@ function createWindow() {
         appDir: __dirname,
     };
 
-    createMainWindow(winOptions);
+    const mainWindow = createMainWindow(winOptions);
+
+    // A deep link that arrived before the page loaded (the one BeetVault was
+    // started with, or an early macOS open-url) goes to the renderer now
+    mainWindow.webContents.on('did-finish-load', () => {
+        mainWindowLoaded(mainWindow);
+    });
 
     registerIPCHandlers({
         getMainWindow,
@@ -208,6 +220,9 @@ if (process.platform === 'win32' || process.platform === 'linux') {
         app.on('second-instance', (event, argv) => {
             handleSecondInstance(getMainWindow(), argv);
         });
+
+        // A rawbeetvault:// link that started BeetVault is in its own argv
+        setStartupDeeplink(process.argv);
 
         app.whenReady().then(() => {
             releaseLegacyProtocolClients();

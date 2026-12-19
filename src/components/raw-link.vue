@@ -107,6 +107,7 @@
 
         if (deepLinkInProgress.value) {
             console.log("A raw deeplink is already being processed.");
+            window.electron.notify(t("common.raw.inProgress"));
             return;
         }
 
@@ -124,7 +125,8 @@
 
         let account = accountStore.getCurrentSafeAccount();
         if (!account) {
-            console.log('No account')
+            console.log('No account selected for the raw deeplink.');
+            window.electron.notify(t("common.raw.promptFailure"));
             return;
         }
 

@@ -28,6 +28,50 @@ const DEEPLINK_PREFIX = `${DEEPLINK_SCHEME}://api/`;
 const MAX_DEEPLINK_LENGTH = 4096;
 
 /**
+ * A deep link that arrived before the main window had loaded: the one
+ * BeetVault was started with on Windows/Linux, or a macOS `open-url` event
+ * delivered before the window existed. Sent once the window has loaded.
+ * @type {string|null}
+ * @private
+ */
+let pendingDeeplink = null;
+
+/**
+ * The main window once its page has finished loading, i.e. once its renderer
+ * is listening for deep links. Links that arrive before that are held in
+ * {@link pendingDeeplink}.
+ * @type {Electron.BrowserWindow|null}
+ * @private
+ */
+let loadedWindow = null;
+
+/**
+ * Finds the `rawbeetvault://` link in a command line, if there is one.
+ *
+ * @param {string[]} argv - Command-line arguments.
+ * @returns {string|undefined}
+ * @private
+ */
+function findDeeplink(argv) {
+    return Array.isArray(argv)
+        ? argv.find((arg) => typeof arg === 'string' && arg.startsWith(`${DEEPLINK_SCHEME}://`))
+        : undefined;
+}
+
+/**
+ * Whether the main window can receive a deep link now: it exists and its page
+ * has loaded. (webContents.isLoading() is no use here: it still reports true
+ * while did-finish-load is being emitted.)
+ *
+ * @param {Electron.BrowserWindow|null} mainWindow - The main application window.
+ * @returns {boolean}
+ * @private
+ */
+function isReady(mainWindow) {
+    return !!mainWindow && !mainWindow.isDestroyed() && mainWindow === loadedWindow;
+}
+
+/**
  * Registers BeetVault as the default handler for `rawbeetvault://` links.
  *
  * On Windows/Linux in development (unpackaged), the protocol is registered
@@ -94,30 +138,63 @@ function forwardDeeplink(mainWindow, url) {
  * a `rawbeetvault://` link is opened while BeetVault is already running.
  *
  * Restores and focuses the main window, then forwards the deep link
- * (if present in argv) to the renderer.
+ * (if present in argv) to the renderer, or holds it until the window has
+ * loaded.
  *
  * @param {Electron.BrowserWindow|null} mainWindow - The main application window.
  * @param {string[]} argv - Command-line arguments from the second instance.
  * @returns {void}
  */
 export function handleSecondInstance(mainWindow, argv) {
-    if (!mainWindow || mainWindow.isDestroyed()) {
-        return;
+    if (mainWindow && !mainWindow.isDestroyed()) {
+        if (mainWindow.isMinimized()) {
+            mainWindow.restore();
+        }
+        mainWindow.focus();
     }
 
-    if (mainWindow.isMinimized()) {
-        mainWindow.restore();
-    }
-    mainWindow.focus();
-
-    const deeplink = Array.isArray(argv)
-        ? argv.find((arg) => typeof arg === 'string' && arg.startsWith(`${DEEPLINK_SCHEME}://`))
-        : undefined;
-
+    const deeplink = findDeeplink(argv);
     if (!deeplink) {
         return;
     }
 
+    if (!isReady(mainWindow)) {
+        pendingDeeplink = deeplink;
+        return;
+    }
+    forwardDeeplink(mainWindow, deeplink);
+}
+
+/**
+ * Keeps the deep link BeetVault was started with (Windows/Linux), so it can
+ * be sent once the main window has loaded. Without this a link that launches
+ * the app is dropped silently.
+ *
+ * @param {string[]} argv - The command line BeetVault was started with.
+ * @returns {void}
+ */
+export function setStartupDeeplink(argv) {
+    pendingDeeplink = findDeeplink(argv) || null;
+}
+
+/**
+ * Records that the main window's page has loaded, so later deep links go
+ * straight to it, and sends any link that arrived before then.
+ * Call from the main window's did-finish-load event.
+ *
+ * @param {Electron.BrowserWindow|null} mainWindow - The main application window.
+ * @returns {void}
+ */
+export function mainWindowLoaded(mainWindow) {
+    if (!mainWindow || mainWindow.isDestroyed()) {
+        return;
+    }
+    loadedWindow = mainWindow;
+    if (!pendingDeeplink) {
+        return;
+    }
+    const deeplink = pendingDeeplink;
+    pendingDeeplink = null;
     forwardDeeplink(mainWindow, deeplink);
 }
 
@@ -130,5 +207,9 @@ export function handleSecondInstance(mainWindow, argv) {
  * @returns {void}
  */
 export function handleOpenUrl(mainWindow, urlString) {
+    if (!isReady(mainWindow)) {
+        pendingDeeplink = typeof urlString === 'string' ? urlString : null;
+        return;
+    }
     forwardDeeplink(mainWindow, urlString);
 }
