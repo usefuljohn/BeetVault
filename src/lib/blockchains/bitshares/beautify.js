@@ -2614,7 +2614,7 @@ export default async function beautify(
             (assRes) => assRes.id === opContents.additional_collateral.asset_id
         );
         let debtCovered = assetResults.find(
-            (assRes) => assRes.id === opContents.debtCovered.asset_id
+            (assRes) => assRes.id === opContents.debt_covered.asset_id
         );
 
         let _feeAsset = assetResults.find(

@@ -95,6 +95,7 @@
   },
   "scripts": {
     "start": "node build/copy-argon-worker.js && node build/copy-docs.js && node build/start.js",
+    "test": "node --disable-warning=MODULE_TYPELESS_PACKAGE_JSON --test \"test/*.test.mjs\"",
     "compile": "webpack --config=build/webpack.main.config.js --config=build/webpack.renderer.config.js --config=build/webpack.preload.config.js --env=production",
     "postcompile": "node build/copy-argon-worker.js && node build/copy-docs.js",
     "build": "npm run compile && electron-builder --publish never",
